@@ -1,0 +1,1 @@
+nohup python -m expr.Pairwise > logs/run-4.1.log 2>&1 &
