@@ -13,7 +13,7 @@ from collections import defaultdict
 import lotus
 from lotus.settings import settings
 from prompt.label_clustering_prompt import label_clustering_formatter, label_similar_pairs_formatter, label_pair_formatter
-from utils import safe_json_loads, sample_by_constraints, sample_zipfian, cosine_sim, sample_with_rng, hash_df
+from utils.utils import safe_json_loads, sample_by_constraints, sample_zipfian, cosine_sim, sample_with_rng, hash_df
 
 class UnionFind:
     def __init__(self, n):
@@ -156,7 +156,6 @@ def pairwise_labels_from_clustering(df: pd.DataFrame, model: lotus.models.LM, co
     last_n_samples = cfg.get("last_n_samples", 0)
     sample_size = min(cfg.get("sample_size", 20), n)
     use_constraints = cfg.get("use_constraints", False)
-    print(f"cache: {hash_df(df)}")
     constraints_cache = os.path.join("cache", str(hash_df(df)) + "-clustering.pkl")
 
     true_label_col = cfg["true_label_col"]
@@ -217,7 +216,6 @@ def pairwise_labels_from_pairs(df: pd.DataFrame, model: lotus.models.LM, constra
     last_n_samples = cfg.get("last_n_samples", 0)
     sample_size = min(cfg.get("sample_size", 20), n)
     use_constraints = cfg.get("use_constraints", False)
-    print(f"cache: {hash_df(df)}")
     constraints_cache = os.path.join("cache", str(hash_df(df)) + ".pkl")
 
     true_label_col = cfg["true_label_col"]
@@ -296,7 +294,6 @@ def pairwise_labels_from_single(df: pd.DataFrame, model, **cfg):
     last_n_samples = cfg.get("last_n_samples", 0)
     sample_size = min(cfg.get("sample_size", 20), n)
     use_constraints = cfg.get("use_constraints", False)
-    print(f"cache: {hash_df(df)}")
     constraints_cache = os.path.join("cache", str(hash_df(df)) + "-single.pkl")
 
     true_label_col = cfg["true_label_col"]

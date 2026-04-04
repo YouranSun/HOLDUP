@@ -83,7 +83,6 @@ def sample_small_set(
     sample_size: int,
     rng: np.random.Generator,
 ):
-    print(f"sample_small_set rng: {rng}")
     if sample_size >= len(df):
         return df.copy().sort_values(category_col)
 
@@ -120,7 +119,6 @@ def sample_small_set(
 
     result = df.loc[selected_idx]
     return result
-    # return df.loc[selected_idx].sort_values(category_col)
 
 
 def hungarian(W):

@@ -1,9 +1,9 @@
 import os
 import re
 
-from expr.datasets import DATASETS, SCORING
+from configs.datasets import DATASETS, SCORING
 from expr.experiment import Experiment, make_out
-from utils import best_batch_size
+from utils.utils import best_batch_size
 
 def extract_acc(text: str):
     acc_match = re.search(r'^acc:\s*mean=([0-9.]+)', text, re.MULTILINE)

@@ -5,7 +5,7 @@ import random
 
 from expr.clustering_factory import register_clustering, get_clustering
 
-from utils import sample_small_set, is_cheaper, best_batch_size, compute_cost
+from utils.utils import sample_small_set, is_cheaper, best_batch_size, compute_cost
 
 from prompt.assign_group_names_prompt import assign_group_names_formatter
 
@@ -55,17 +55,11 @@ def assign_group_names_by_budget(
     proxy_prices,
 ):
     labels = [-1 for i in range(len(df))]
-    if budget is None:
-        budget = proxy_prices[1] * len(df) * (1 - target) + est_std_cost * target
-        print(budget)
 
     for proxy_model, price in zip(models, proxy_prices):
-        print(price * small_set_size, oracle_cost)
-        if proxy_model == models[0] and (price * len(df) > budget or price * small_set_size > oracle_cost):
+        if proxy_model == models[0] and (price * len(df) + used > budget or price * small_set_size > oracle_cost):
             continue
-        # print(f"We will cascade to {proxy_model.model}")
-        # import pdb
-        # pdb.set_trace()
+
         outputs, log_probs = proxy(df, proxy_model, group_names, hint, cluster_col)
 
         proxy_model.snapshot_stats("cas")
@@ -91,9 +85,7 @@ def assign_group_names_by_budget(
             if not (0 <= label and label < len(group_names)):
                 label = 0
 
-            print(i, label, logp, len(df) - i, math.ceil((len(df) - i) / small_set_size) * oracle_cost, used, budget)
-            if math.ceil((len(df) - i) / small_set_size) * oracle_cost <= budget:
-                print(i)
+            if math.ceil((len(df) - i) / small_set_size) * oracle_cost + used <= budget:
                 break
             
             labels[orig_idx] = label
@@ -114,13 +106,12 @@ def cascade_budget(df: pd.DataFrame, model, **cfg):
 
     n_clusters = cfg["n_clusters"]
     small_set_size = best_batch_size(df, n_clusters)
-    print("small_set_size", small_set_size)
 
 
     small_model = cfg.get("small_lm", None)
 
 
-    _cluster_small_set = get_clustering(cfg.get("method_small_set"))
+    _cluster_small_set = get_clustering(cfg.get("method_batch"))
     small_set = sample_small_set(df, true_label_col, small_set_size, rng)
     rest_set = df.drop(index=small_set.index)
     
@@ -131,25 +122,25 @@ def cascade_budget(df: pd.DataFrame, model, **cfg):
     rest_set_reset["orig_index"] = rest_set_reset.index
     rest_set_reset = rest_set_reset.reset_index()
 
-    labels_small_set = _cluster_small_set(small_set_reset, model, **cfg)
+    labels_small_set, group_names = _cluster_small_set(small_set_reset, model, **cfg)
     model.snapshot_stats("opt")
     small_model.snapshot_stats("opt")
-    std_cost = compute_cost("opt", [model, small_model])
+    used = std_cost = compute_cost("opt", [model, small_model])
     est_std_cost = std_cost * math.ceil(len(rest_set_reset) / small_set_size)
+
+    cfg["class_labels"] = group_names
 
     proxy_prices = []
     for proxy_model in [model, small_model]:
         proxy_small_set, proxy_probs = proxy(small_set_reset, proxy_model, group_names, hint, cluster_col)
         proxy_model.snapshot_stats("proxy_est")
-        proxy_prices.append(compute_cost("proxy_est", [proxy_model]) / len(small_set_reset))
-
-    print(proxy_prices)
-
-    if budget is None and target == 1.0:
-        budget = est_std_cost
+        proxy_est = compute_cost("proxy_est", [proxy_model]) / len(small_set_reset)
+        used += proxy_est
+        proxy_prices.append(proxy_est)
 
     labels_rest_set = [-1] * len(rest_set_reset)
-    if budget is None or est_std_cost > budget:
+
+    if budget is None or used + est_std_cost > budget:
 
         labels_rest_set = assign_group_names_by_budget(
             df=rest_set_reset,
@@ -171,7 +162,6 @@ def cascade_budget(df: pd.DataFrame, model, **cfg):
             if labels_rest_set[i] != -1:
                 cnt += 1
                 corr += (rest_set_reset[true_label_col].iloc[i] == labels_rest_set[i])
-        print(f"Filter acc: {corr}/{cnt} = {0 if cnt == 0 else corr / cnt}")
 
         small_model.snapshot_stats(f"cas-{corr}-{cnt}")
         model.snapshot_stats(f"cas-{corr}-{cnt}")
@@ -180,8 +170,7 @@ def cascade_budget(df: pd.DataFrame, model, **cfg):
     filtered_df_reset = rest_set_reset.iloc[filtered_mask]
     filtered_df_reset.reset_index(drop=True)
     if len(filtered_df_reset) > 0:
-        print(np.bincount(filtered_df_reset[true_label_col].tolist()))
-        labels_filtered = _cluster_small_set(filtered_df_reset, model, **cfg)
+        labels_filtered, _ = _cluster_small_set(filtered_df_reset, model, **cfg)
         for idx, new_label in zip(filtered_mask, labels_filtered):
             labels_rest_set[idx] = new_label
 
@@ -192,43 +181,3 @@ def cascade_budget(df: pd.DataFrame, model, **cfg):
         final_labels[row.orig_index] = label
 
     return final_labels
-
-
-if __name__ == "__main__":
-    import numpy as np
-    from expr.experiment import Experiment, make_out
-    from expr.Pairwise import pairwise
-    from expr.cluster_names import cluster_by_names_groundtruth_cluster_extend
-    from expr.Scoring import scoring
-    from evaluate import summarize
-
-    for (i, dataset) in enumerate([
-                    # 'ag_news',
-                    # 'blurb_d1',
-                    # 'clinc',
-                    # 'dbpedia_14',
-                    # 'massive',
-                    # 'mtop',
-                    # 'goemo',
-                    # 'arxiv_s2s_full_38',
-                    # 'bioRxiv_s2s_full_25',
-                    # "medRxiv_s2s_full_51",
-                    "amazon",
-                    ]):
-        small_lm = "azure/gpt-4.1-nano"
-        expr = Experiment(dataset, small_lm=small_lm)
-        expr.cfg["rng"] = np.random.default_rng(42)
-
-        expr.cfg["n_datapoints"] = 2000
-        expr.cfg["n_samples"] = 800
-        expr.cfg["n_sample_sets"] = 1
-        expr.cfg["rng"] = np.random.default_rng(42)
-        expr.cfg["method"] = "cascading"
-        expr.cfg["sample_size"] = 80
-        expr.cfg["batch_size"] = 50
-        expr.cfg["method_small_set"] = "scoring"
-        expr.cfg["use_constraints"] = False
-        expr.cfg["target"] = 0.1
-        expr.cfg["out_file"] = make_out(expr.cfg)
-
-        expr.run()

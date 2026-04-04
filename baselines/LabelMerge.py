@@ -3,7 +3,7 @@ import numpy as np
 
 
 from lotus.templates import task_instructions
-from utils import safe_json_loads
+from utils.utils import safe_json_loads
 from assign.group_names import assign_group_names_topk
 
 

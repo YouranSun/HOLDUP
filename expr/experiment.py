@@ -3,20 +3,21 @@ import numpy as np
 import random
 
 from lotus.settings import settings
-from evaluate import summarize, micro_precision_recall, macro_precision_recall, pairwise_precision_recall, cluster_majority_accuracy
-from lotus.models import LM, SentenceTransformersRM, AzureOpenAIEmbeddingRM, LiteLLMRM
+from utils.evaluate import summarize, micro_precision_recall, macro_precision_recall, pairwise_precision_recall, cluster_majority_accuracy
+from lotus.models import LM, SentenceTransformersRM, LiteLLMRM
 from lotus.vector_store import FaissVS
 from lotus.types import LMStats
 
-from utils import sample_small_set
+from utils.utils import sample_small_set
 
 from expr.clustering_factory import get_clustering
 from evaluation.evaluation_factory import get_evaluation
 from evaluation.evaluate_group_names import evaluate_group_names
 
-from expr.statistics import write_wrong_pairs
+from backup.statistics import write_wrong_pairs
 
-from expr.datasets import DATASETS, SCORING
+from configs.example_datasets import DATASETS
+from configs.tasks import TASKS
 
 import statistics
 
@@ -24,40 +25,28 @@ import os
 os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 
 class Experiment:
-    def __init__(self, dataset_name: str, **kwargs):
+    def __init__(self, dataset_name: str, task_name: str):
         if dataset_name in DATASETS:
             self.cfg = DATASETS[dataset_name].copy()
-        elif dataset_name in SCORING:
-            self.cfg = SCORING[dataset_name].copy()
         else:
             raise ValueError(f"Unknown dataset: {dataset_name}")
         
-        np.set_printoptions(threshold=np.inf, linewidth=1000)
         self.cfg["dataset"] = dataset_name
+        self.cfg["task"] = task_name
+        self.load_task()
 
-        self.AZURE_API_KEY = kwargs.pop("AZURE_API_KEY", os.environ.get("AZURE_API_KEY"))
-        self.AZURE_API_BASE = kwargs.pop("AZURE_API_BASE", os.environ.get("AZURE_API_BASE"))
-        self.AZURE_API_VERSION = kwargs.pop("AZURE_API_VERSION", os.environ.get("AZURE_API_VERSION"))
+        self.AZURE_API_KEY = os.environ.get("AZURE_API_KEY")
+        self.AZURE_API_BASE = os.environ.get("AZURE_API_BASE")
+        self.AZURE_API_VERSION = os.environ.get("AZURE_API_VERSION")
 
-        self.lm = LM(# model="azure/gpt-4o",
-                    model="azure/gpt-4.1",
-                     api_key=self.AZURE_API_KEY,
-                     api_base=self.AZURE_API_BASE,
-                     api_version=self.AZURE_API_VERSION)
-        self.small_lm = LM(# model="azure/gpt-4o",
-                    model=kwargs["small_lm"],
-                     api_key=self.AZURE_API_KEY,
-                     api_base=self.AZURE_API_BASE,
-                     api_version=self.AZURE_API_VERSION)
-        self.models = [self.lm, self.small_lm]
-        # self.rm = SentenceTransformersRM(model="intfloat/e5-base-v2")
+        self.lm = LM(model="azure/gpt-4.1", api_key=self.AZURE_API_KEY, api_base=self.AZURE_API_BASE, api_version=self.AZURE_API_VERSION)
+        self.small_lm = LM(model="azure/gpt-4.1-nano", api_key=self.AZURE_API_KEY, api_base=self.AZURE_API_BASE, api_version=self.AZURE_API_VERSION)
         self.rm = LiteLLMRM(model="azure/text-embedding-3-large")
         self.vs = FaissVS()
-        settings.configure(lm=self.lm, rm=self.rm, vs=self.vs)
 
-        # 用 kwargs 覆盖数据集默认参数
-        for k, v in kwargs.items():
-            self.cfg[k] = v
+        settings.configure(lm=self.lm, rm=self.rm, vs=self.vs)
+        self.models = [self.lm, self.small_lm]
+        self.cfg["small_lm"] = self.small_lm
 
         self.df = None
         self.results = None
@@ -79,66 +68,26 @@ class Experiment:
         else:
             raise ValueError(f"Unsupported file type: {ext}")
 
-        if self.cfg.get("filter"):
-            df = self.cfg["filter"](df)
-        if self.cfg.get("true_label_mapping"):
+        if self.cfg.get("score_labels"):
             gt_names = self.cfg["gt_names"]
-            true_label_mapping = self.cfg["true_label_mapping"]
+            true_label_mapping = self.cfg["score_labels"]
             df[self.cfg["true_label_col"]] = df[self.cfg["factorize"]].apply(lambda x: gt_names.index(true_label_mapping[x]))
         elif self.cfg.get("factorize"):
             gt_names = self.cfg["gt_names"]
-            # df[self.cfg["true_label_col"]], _ = pd.factorize(df[self.cfg["factorize"]])
             df[self.cfg["true_label_col"]] = df[self.cfg["factorize"]].apply(lambda x: gt_names.index(x))
-
 
         self.df = df
         self.cfg["n_clusters"] = df[self.cfg["true_label_col"]].nunique()
-        self.cfg["small_lm"] = self.small_lm
-        print("Size after filtering: ", len(df))
-        print(df.head())
-        print(self.cfg)
+
+    def load_task(self):
+        task_name = self.cfg["task"]
+        if task_name not in TASKS:
+            raise ValueError(f"Unknown task: {task_name}")
+        self.cfg.update(TASKS[task_name])
 
     def run(self):
-        print("Before loading:", self.df)
         self.load_data()
         self.results, self.stats = self.run_multiple_experiments(full_df=self.df, model=self.lm, **self.cfg)
-        self.summarize()
-
-    def summarize(self):
-        if self.results is None:
-            raise RuntimeError("You need to run the experiment first!")
-
-        summary_dict = {}
-        # 收集 metrics
-        for metric in ["macro_f1", "macro_p", "macro_r",
-                    "micro_f1", "micro_p", "micro_r",
-                    "pairw_f1", "pairw_p", "pairw_r", "acc", "embedding"]:
-            mean, var, std = summarize(self.results, metric)
-            summary_dict[metric] = {
-                "mean": mean,
-                "std": std,
-                "var": var
-            }
-
-        steps = {step for stat in self.stats for step in stat}
-        for metric in steps:
-            mean = sum([stat[metric] for stat in self.stats], LMStats.TotalUsage()) / len(self.stats)
-            summary_dict[metric] = {
-                "mean": mean,
-            }
-
-        out_file = self.cfg["out_file"]
-        with open(out_file, "w") as f:
-            f.write("===== Overall Summary (mean ± std, variance) =====\n")
-            for metric, vals in summary_dict.items():
-                f.write(
-                    f"{metric}: mean={vals.get('mean')}, std={vals.get('std')}, var={vals.get('val')}\n"
-                )
-
-        print(f"Summary written to {out_file}")
-
-        self.summary = summary_dict
-        return summary_dict
 
     def run_multiple_experiments(self, full_df: pd.DataFrame, model, **cfg):
         if cfg.get("n_datapoints") is None:
@@ -158,9 +107,6 @@ class Experiment:
 
         for set_idx in range(n_sample_sets):
             test_df = self.sample_and_clean(full_df, true_label_col, n_datapoints, rng)
-
-            print(f"\n===== Sample Set {set_idx+1}/{n_sample_sets} =====")
-            print(f"test_df size={len(test_df)}")
 
             for rep in range(repeats_per_set):
                 run_cfg = cfg.copy()
@@ -187,10 +133,6 @@ class Experiment:
                     "embedding": self.rm.total_cost
                 }
 
-                print(f"[Set {set_idx+1} | Repeat {rep+1}] "
-                    f"Macro F1={metrics['macro_f1']:.4f}  Micro F1={metrics['micro_f1']:.4f}  "
-                    f"Pairwise F1={metrics['pairw_f1']:.4f}  Acc={metrics['acc']:.4f}")
-
                 all_metrics.append(metrics)
                 merged_stats = {}
 
@@ -206,13 +148,9 @@ class Experiment:
                         for k, v in enum_model.stats.recorded_usage.items()
                     })
                 merged_stats["TOTAL"] = total_usage
+
+                print(f"[Accuracy] A={metrics['acc']:.4f}  A_clu={metrics['micro_f1']:.4f} A_scr={metrics['pairw_f1']:.4f}")
+                print(f"[Cost] {merged_stats['TOTAL']}")
                 all_stats.append(merged_stats)
 
         return all_metrics, all_stats
-
-    
-def make_out(cfg):
-    return os.path.join("output", cfg["method"] + "-" + cfg["dataset"] + "-" + (str)(cfg["n_datapoints"]) + "-" + (str)(cfg.get("k", "")) + "-" + (str)(cfg.get("sim_threshold", "")) + ".out")
-
-def make_out_label(cfg):
-    return os.path.join("output", "label", cfg["label_method"], cfg["dataset"] + ".out")

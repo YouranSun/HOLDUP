@@ -121,7 +121,6 @@ def pairwise(df: pd.DataFrame, model, **cfg):
     sample_size = min(cfg.get("sample_size", 20), n)
     n_cluster_trials = cfg.get("n_cluster_trials", 10)
 
-    print(f"n_datapoints={n} sample_size={sample_size}")
     small_model = cfg["small_lm"]
 
     idx = df.index
@@ -190,15 +189,13 @@ def pairwise(df: pd.DataFrame, model, **cfg):
         cfg_labels["last_n_samples"] = n_samples
 
         
-        from evaluate import micro_precision_recall
+        from utils.evaluate import micro_precision_recall
         true_label_col = cfg["true_label_col"]
         result_df = pd.DataFrame({
             "groundtruth": df[true_label_col].tolist(),
             "output_clusters": best_assignment
         })
         micro_prec, micro_rec, micro_f1 = micro_precision_recall(result_df, "groundtruth", "output_clusters")
-        print(n_samples, micro_prec, p_moves)
-        # print(best_assignment)
 
         if cfg.get("verbose", None) in ["iter_model", "sample_size", "batch_size", "batch_sample"]:
             total_cost = small_model.stats.virtual_usage.total_cost
@@ -239,61 +236,3 @@ def pairwise(df: pd.DataFrame, model, **cfg):
 
     best_assignment = best_assignments[-1][0]
     return best_assignment
-
-if __name__ == "__main__":
-    import numpy as np
-    from expr.experiment import Experiment, make_out
-    from expr.embedding import cluster_embedding
-    from evaluate import summarize
-    from utils import best_batch_size
-    from expr.datasets import DATASETS
-
-    total_results = {}
-
-    for dataset in [
-                    'ag_news',
-                    # 'blurb',
-                    # 'arxiv_s2s_full_38',
-                    # 'bioRxiv_s2s_full_25',
-                    # "medRxiv_s2s_full_51",
-                    # 'clinc',
-                    # 'dbpedia_14',
-                    # 'massive',
-                    # 'mtop',
-                    # 'goemo',
-                    ]:
-        max_n_samples = 20000
-        step = 100
-        first_time_run = False
-        # n_samples = max_n_samples
-        # first_time_run = True
-        small_lm = "azure/gpt-4.1-nano"
-        prev_assignment = None
-        expr = Experiment(dataset, small_lm = small_lm)
-        small_set_size = best_batch_size(None, len(DATASETS[dataset]["gt_names"]))
-        # small_set_size = 200
-        sample_size = 80
-        # summary_path = "output/summary/" + dataset + '-' + (str)(small_set_size) + '-' + (str)(sample_size)+ '-' + expr.small_lm.model.replace('/', '-') + ".txt"
-        # with open(summary_path, "w") as f:
-        #     f.close()
-        for n_samples in [max_n_samples]:
-        # for n_samples in [step, step * 2, max_n_samples]:
-        # for n_samples in [max_n_samples] + list(range(step, max_n_samples, step)):
-        # for n_samples in [800]:
-        # for n_samples in list(range(step, max_n_samples, step)) + [max_n_samples]:
-        # for n_iterations in range(1, 51, 10):
-                
-            # for small_set_size in [50, 100, 200, 500]:
-                expr = Experiment(dataset, small_lm = small_lm)
-                expr.cfg["rng"] = np.random.default_rng(42)
-                expr.cfg["n_sample_sets"] = 1
-
-                expr.cfg["n_datapoints"] = small_set_size
-                expr.cfg["method"] = "pairwise"
-                expr.cfg["small_set_size"] = small_set_size
-                expr.cfg["sample_size"] = sample_size
-                
-                expr.cfg["n_samples"] = n_samples
-                expr.cfg["use_constraints"] = False
-                expr.cfg["out_file"] = make_out(expr.cfg)
-                expr.run()

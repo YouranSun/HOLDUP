@@ -4,7 +4,7 @@ import math
 import os
 import random
 import string
-from utils import safe_json_loads, cosine_sim, hungarian
+from utils.utils import safe_json_loads, cosine_sim, hungarian
 from prompt.assign_group_names_prompt import (
     assign_group_names_topk_formatter,
     assign_group_names_batch_formatter,

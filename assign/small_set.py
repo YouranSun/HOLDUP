@@ -2,7 +2,7 @@ import numpy as np
 
 from lotus.settings import settings
 
-from utils import cosine_sim
+from utils.utils import cosine_sim
 
 def assign_from_small_set_labels(small_set, labels_small_set, batch, labels, n_clusters):
     idx_small = small_set.index

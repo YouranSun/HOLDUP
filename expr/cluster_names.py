@@ -7,7 +7,7 @@ from lotus.templates import task_instructions
 
 from packages.LMCluster import get_cluster_names_lists
 from packages.utils import get_multiple_samples
-from evaluate import summarize
+from utils.evaluate import summarize
 
 
 from expr.clustering_factory import register_clustering, get_clustering
@@ -23,7 +23,7 @@ from assign.group_names import (
 )
 from labels.pairwise import get_clustering_assignment
 
-from utils import safe_json_loads, sample_small_set
+from utils.utils import safe_json_loads, sample_small_set
 
 def get_consensus_names_lists(
     names_lists: list[list[str]],
@@ -169,16 +169,6 @@ def cluster_by_names_groundtruth_cluster(
                 df=df, cluster_col=cluster_col, hint=hint,
                 group_names=names_list, labels=assignment, model=model, true_label_col=cfg["true_label_col"])
 
-    # with np.printoptions(formatter={'float_kind': lambda x: f"{x:.6f}"}):
-        # print(W)
-    # print(matching)
-
-    # print(class_labels)
-    # print(df[cfg["true_label_col"]].tolist())
-
-    corr = sum(int(a == b) for a, b in zip(class_labels, df[cfg["true_label_col"]].tolist()))
-    print(f"Corr = {corr} N = {len(df)}")
-
     return class_labels
 
 @register_clustering("cluster_names_groundtruth_cluster_extend")
@@ -190,7 +180,6 @@ def cluster_by_names_groundtruth_cluster_extend(
     n_clusters = cfg["n_clusters"]
     bucket_size = min(len(df), max(200, min(400, n_clusters * 10)))
     n = len(df)
-    print(n, n_clusters)
     n_buckets = max(1, n // bucket_size)
     bucket_ids = np.arange(n) % n_buckets
     final_labels = pd.Series(index=df.index, dtype=object)
@@ -206,7 +195,7 @@ def cluster_by_names_groundtruth_cluster_extend(
         final_labels.loc[df_bucket.index] = bucket_labels
 
     final_labels = final_labels.tolist()
-    return final_labels
+    return final_labels, cfg["gt_names"]
 
 @register_clustering("cluster_names_groundtruth_few_shot")
 def cluster_by_names_groundtruth_few_shot(
@@ -302,7 +291,7 @@ def cluster_directly(
     
     if cfg.get("verbose", None) == "direct_cluster":
         all_prec, all_rec = [], []
-        from evaluate import micro_precision_recall
+        from utils.evaluate import micro_precision_recall
         for i in range(n_samples):
             if labels[i] == None:
                 continue
@@ -332,43 +321,3 @@ def cluster_directly(
             print(f"Cluster Prec = {sum(all_prec) / len(all_prec)} Rec = {sum(all_rec) / len(all_rec)}", file=f)
             print(f"Label Acc = {acc} Prec = {prec} Rec = {rec}", file=f)
     return [0] * len(df)
-
-if __name__ == "__main__":
-    import numpy as np
-    from expr.experiment import Experiment, make_out
-    from expr.Pairwise import pairwise
-    from evaluate import summarize
-
-    for (i, dataset) in enumerate([
-                    # 'ag_news',
-                    # 'blurb_d1',
-                    # 'clinc',
-                    # 'dbpedia_14',
-                    # 'massive',
-                    # 'mtop',
-                    # 'goemo',
-                    # 'arxiv_s2s_full_38',
-                    # 'bioRxiv_s2s_full_25',
-                    # "medRxiv_s2s_full_51",
-                    # "asap",
-                    # "sentiment",
-                    # "ticket_support",
-                    # "yelp",
-                    # "amazon"
-                    ]):
-        small_lm = "azure/gpt-4.1-nano"
-        expr = Experiment(dataset, small_lm=small_lm)
-        expr.cfg["rng"] = np.random.default_rng(42)
-
-        # expr.cfg["n_datapoints"] = 1000
-        expr.cfg["n_sample_sets"] = 1
-        # expr.cfg["method"] = "cluster_names_groundtruth_batch"
-        # expr.cfg["sample_size"] = 80
-        # expr.cfg["batch_size"] = 60
-        expr.cfg["method_small_set"] = "pairwise"
-        expr.cfg["use_constraints"] = True
-        expr.cfg["n_samples"] = 800
-        expr.cfg["n_cluster_trials"] = 10
-        expr.cfg["out_file"] = make_out(expr.cfg)
-
-        expr.run()

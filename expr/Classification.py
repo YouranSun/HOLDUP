@@ -7,14 +7,14 @@ from lotus.templates import task_instructions
 
 from packages.LMCluster import get_cluster_names_lists
 from packages.utils import get_multiple_samples
-from evaluate import summarize
+from utils.evaluate import summarize
 
 
 from expr.clustering_factory import register_clustering, get_clustering
 
 from assign.group_names import assign_group_names, assign_group_names_with_samples
 from labels.rubrics import classification_rubrics
-from utils import safe_json_loads, sample_small_set
+from utils.utils import safe_json_loads, sample_small_set
 
 @register_clustering("classify_with_rubrics")
 def classify_with_rubrics(
@@ -67,37 +67,3 @@ def classify_with_samples(
     labels = assign_group_names_with_samples(df=df, cluster_col=cluster_col, hint=hint, group_names=names_list, model=model)
     print("Labels:", labels)
     return labels
-
-if __name__ == "__main__":
-    import numpy as np
-    from expr.experiment import Experiment, make_out
-    from expr.Pairwise import pairwise
-    from evaluate import summarize
-
-    for (i, dataset) in enumerate([
-                    'ag_news',
-                    # 'blurb_d1',
-                    'clinc',
-                    # 'dbpedia_14',
-                    # 'massive',
-                    # 'mtop',
-                    # 'goemo',
-                    # 'arxiv_s2s_full_38',
-                    'bioRxiv_s2s_full_25',
-                    # "medRxiv_s2s_full_51",
-                    # "asap",
-                    # "sentiment",
-                    # "ticket_support",
-                    # "yelp",
-                    # "amazon"
-                    ]):
-        small_lm = "azure/gpt-4.1-nano"
-        expr = Experiment(dataset, small_lm=small_lm)
-        expr.cfg["rng"] = np.random.default_rng(42)
-
-        expr.cfg["n_datapoints"] = 200
-        expr.cfg["n_sample_sets"] = 1
-        expr.cfg["method"] = "classify_with_samples"
-        expr.cfg["out_file"] = make_out(expr.cfg)
-
-        expr.run()

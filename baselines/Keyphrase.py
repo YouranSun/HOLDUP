@@ -5,7 +5,7 @@ from lotus.templates import task_instructions
 
 
 
-from expr.embedding import cluster_embedding
+from baselines.embedding import cluster_embedding
 
 from expr.clustering_factory import register_clustering, get_clustering
 

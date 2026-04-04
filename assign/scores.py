@@ -1,4 +1,4 @@
-from utils import safe_json_loads
+from utils.utils import safe_json_loads
 from ortools.sat.python import cp_model
 from prompt.scoring_prompt import compare_clusters_formatter
 import numpy as np
@@ -126,13 +126,6 @@ def assign_scores_tournament(
     sample_size: int = 5,
     true_label_col = None,
 ):
-
-    print(df[true_label_col].tolist())
-    print(labels)
-    print(scoring_goal)
-    # import pdb
-    # pdb.set_trace()
-
     n_clusters = len(set(labels))
     labels_np = np.asarray(labels)
 
@@ -162,7 +155,6 @@ def assign_scores_tournament(
 
     for (i, j), raw_output, logp, message in zip(pairs, lm_output.outputs, lm_output.logprobs, messages):
         raw_output = raw_output.strip()
-        # print(logp)
         logp = logp[0] if logp else None
         logp = math.exp(float(logp.logprob)) if logp else None
         try:
@@ -174,8 +166,6 @@ def assign_scores_tournament(
             except Exception:
                 winner = -1
 
-        print(i, j, winner, logp)
-
         if winner == 0:
             W[j][i] += logp
             W[i][j] += 1 - logp
@@ -183,31 +173,7 @@ def assign_scores_tournament(
             W[i][j] += logp
             W[j][i] += 1 - logp
 
-        # if W[i][j] and W[j][i]:
-        #     print(message)
-        #     import pdb
-        #     pdb.set_trace()
-
-    # for i in range(n_clusters):
-    #     for j in range(i + 1, n_clusters):
-    #         if W[i][j] < W[j][i]:
-    #             W[i][j], W[j][i] = 0, 1
-    #         elif W[i][j] > W[j][i]:
-    #             W[i][j], W[j][i] = 1, 0
-    #         else:
-    #             W[i][j], W[j][i] = 0.5, 0.5
-
-    # matching = assign_scores_ilp(W)
     matching = brute_force_ranking(W)
-
-    for c in range(n_clusters):
-        mask = (labels_np == c)
-        truths = df.loc[mask, true_label_col].tolist()
-        print(f"Cluster: {c} Mathced to: {matching[c]}")
-        print(np.bincount(truths))
-
-    with np.printoptions(precision=2, suppress=True):
-        print(W)
 
     labels_out = np.asarray([-1] * len(df))
     for c in range(n_clusters):
