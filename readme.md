@@ -49,7 +49,7 @@ holdup(dataset_name="ag_news_classification", task_name="classification", model_
 ```
 
 where:
-* `dataset_name` denotes the name of dataset (see [Setting up a dataset](#setting-up-other-datasets)).
+* `dataset_name` denotes the name of dataset (see [Setting up other datasets](#setting-up-other-datasets)).
 
 * `task_name` is one of `["classification", "scoring", "clustering"]`.
 
