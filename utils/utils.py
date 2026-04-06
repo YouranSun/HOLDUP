@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import hashlib
 from scipy.optimize import linear_sum_assignment
-from lotus.models.lm import LM
-from lotus.types import LMStats
+from models.lm import LM
+from models.types import LMStats
 
 def safe_json_loads(s: str):
     try:

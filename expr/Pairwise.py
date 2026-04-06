@@ -1,11 +1,6 @@
 import pandas as pd
 import numpy as np
 import math
-import lotus
-from lotus.settings import settings
-
-from packages.PCKMeans import PCKMeans
-
 from expr.clustering_factory import register_clustering, get_clustering
 
 from labels.pairwise import pairwise_labels_from_pairs, pairwise_labels_from_single, pairwise_labels_from_clustering

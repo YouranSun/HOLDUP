@@ -1,6 +1,6 @@
 import pandas as pd
-from lotus.models import LM
 
+from models.lm import LM
 from prompt.rubrics_prompt import classification_rubrics_formatter
 
 def classification_rubrics(df: pd.DataFrame, model: LM, **cfg):

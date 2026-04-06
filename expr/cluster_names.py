@@ -1,14 +1,5 @@
 import pandas as pd
 import numpy as np
-import math
-
-from lotus.templates import task_instructions
-
-
-from packages.LMCluster import get_cluster_names_lists
-from packages.utils import get_multiple_samples
-from utils.evaluate import summarize
-
 
 from expr.clustering_factory import register_clustering, get_clustering
 
@@ -22,50 +13,6 @@ from assign.group_names import (
     assign_group_names_cluster_with_samples
 )
 from labels.pairwise import get_clustering_assignment
-
-from utils.utils import safe_json_loads, sample_small_set
-
-def get_consensus_names_lists(
-    names_lists: list[list[str]],
-    cluster_col: str,
-    n_clusters: int,
-    hint: str,
-    model,
-):
-    message = task_instructions.consensus_names_list_prompt(names_lists, cluster_col, n_clusters, hint)
-
-    lm_output = model([message], show_progress_bar=False)
-    final_clusters = safe_json_loads(lm_output.outputs[0])
-    return final_clusters
-
-@register_clustering("cluster_names")
-def cluster_by_names(
-    df: pd.DataFrame,
-    model,
-    **cfg
-):
-    cluster_col = cfg["cluster_col"]
-    n_clusters = cfg["n_clusters"]
-    hint = cfg["hint"]
-    rng = cfg.get("rng", np.random.default_rng(42))
-    n_samples = cfg.get("n_samples", 10)
-    sample_size = cfg.get("sample_size", 20)
-    category_col = cfg.get("category_col", "cluster_id")
-
-    df = df.sem_index(cluster_col, "index-by-names")
-    df = df.sem_cluster_by(cluster_col, min(n_clusters, len(df)), model)
-    print(df["cluster_id"].tolist())
-
-    samples = get_multiple_samples(df=df, n_samples=n_samples, category_col=category_col, sample_size=sample_size, rng=rng)
-    names_lists = get_cluster_names_lists(samples=samples, cluster_col=cluster_col, n_clusters=n_clusters, hint=hint, model=model)
-    consensus_list = get_consensus_names_lists(names_lists=names_lists, cluster_col=cluster_col, n_clusters=n_clusters, hint=hint, model=model)
-
-    print("Names lists:", names_lists)
-    print("Consensus list:", consensus_list)
-
-    labels = assign_group_names_topk(df=df, cluster_col=cluster_col, hint=hint, names_list=consensus_list, model=model)
-    # print("Labels:", labels)
-    return labels
 
 @register_clustering("cluster_names_groundtruth")
 def cluster_by_names_groundtruth(

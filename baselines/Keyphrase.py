@@ -1,19 +1,14 @@
 import pandas as pd
 import numpy as np
 
-from lotus.templates import task_instructions
-
-
-
-from baselines.embedding import cluster_embedding
-
+from prompt.task_instructions import extend_keyphrase
 from expr.clustering_factory import register_clustering, get_clustering
 
 def extend_keyphrase(df, cluster_col, hint, model):
     messages = []
 
     for _, row in df.iterrows():
-        msg = task_instructions.extend_keyphrase(
+        msg = extend_keyphrase(
             text=row[cluster_col],
             hint=hint
         )
@@ -54,7 +49,6 @@ def Keyphrase(
 if __name__ == "__main__":
     import numpy as np
     from expr.experiment import Experiment, make_out
-    from expr.cluster_names import cluster_by_names_extend
     for dataset in [
                     # 'ag_news',
                     'blurb_d1',

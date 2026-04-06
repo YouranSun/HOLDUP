@@ -4,7 +4,6 @@ from prompt.scoring_prompt import compare_clusters_formatter
 import numpy as np
 import pandas as pd
 import math
-import random
 
 def assign_scores_ilp(W):
     """

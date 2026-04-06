@@ -3,7 +3,7 @@ import numpy as np
 
 from collections import Counter
 
-from lotus.templates import task_instructions
+from prompt.task_instructions import open_ended_inference_formatter, aggregate_name_by_freq_formatter
 from utils.utils import safe_json_loads
 from assign.group_names import assign_group_names_topk
 
@@ -19,7 +19,7 @@ def open_ended_inference(
 ):
     messages = []
     for item in df[cluster_col]:
-        message = task_instructions.open_ended_inference_formatter(item, hint)
+        message = open_ended_inference_formatter(item, hint)
         messages.append(message)
 
     lm_output = model(messages, show_progress_bar=True)
@@ -35,7 +35,7 @@ def aggregate_names_by_freq(
     n_clusters: int,
     model
 ):
-    message = task_instructions.aggregate_name_by_freq_formatter(subsets, hint, n_clusters)
+    message = aggregate_name_by_freq_formatter(subsets, hint, n_clusters)
 
     lm_output = model([message], show_progress_bar=True)
 

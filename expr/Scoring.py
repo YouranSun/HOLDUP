@@ -1,10 +1,6 @@
 import pandas as pd
 import numpy as np
-import lotus
-from lotus.settings import settings
 from collections import Counter, defaultdict
-
-from packages.PCKMeans import PCKMeans
 
 from expr.clustering_factory import register_clustering, get_clustering
 

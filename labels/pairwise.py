@@ -9,11 +9,10 @@ from pydantic import BaseModel, conlist, conint
 from typing import List
 from collections import defaultdict
 
-
-import lotus
-from lotus.settings import settings
 from prompt.label_clustering_prompt import label_clustering_formatter, label_similar_pairs_formatter, label_pair_formatter
 from utils.utils import safe_json_loads, sample_by_constraints, sample_zipfian, cosine_sim, sample_with_rng, hash_df
+
+from models.lm import LM
 
 class UnionFind:
     def __init__(self, n):
@@ -48,7 +47,7 @@ def get_clustering_assignment(
     cluster_col: str,
     n_clusters: int,
     hint: str,
-    model: lotus.models.LM,
+    model: LM,
 ):
     messages = []
     for i in range(0, len(samples)):
@@ -75,7 +74,7 @@ def get_similar_pairs(
         samples: list[pd.DataFrame],
         cluster_col: str,
         hint: str,
-        model: lotus.models.LM,
+        model: LM,
         gt_names: list[str] = None):
 
     if len(samples) == 0:
@@ -118,7 +117,7 @@ def get_single_labels(
     samples: list[pd.DataFrame],
     cluster_col: str,
     hint: str,
-    model: lotus.models.LM,
+    model: LM,
     gt_names = None,
 ):
     messages = []
@@ -145,7 +144,7 @@ def get_single_labels(
     
     return labels
 
-def pairwise_labels_from_clustering(df: pd.DataFrame, model: lotus.models.LM, constraints, **cfg):
+def pairwise_labels_from_clustering(df: pd.DataFrame, model: LM, constraints, **cfg):
     n = len(df)
     cluster_col = cfg["cluster_col"]
     n_clusters = min(cfg["n_clusters"], n)
@@ -205,7 +204,7 @@ def pairwise_labels_from_clustering(df: pd.DataFrame, model: lotus.models.LM, co
                 corr[val][is_true] += 1
     return labels
 
-def pairwise_labels_from_pairs(df: pd.DataFrame, model: lotus.models.LM, constraints, **cfg):    
+def pairwise_labels_from_pairs(df: pd.DataFrame, model: LM, constraints, **cfg):    
     n = len(df)
     cluster_col = cfg["cluster_col"]
     n_clusters = min(cfg["n_clusters"], n)

@@ -1,31 +1,23 @@
 import pandas as pd
 import numpy as np
-import random
 
-from lotus.settings import settings
-from utils.evaluate import summarize, micro_precision_recall, macro_precision_recall, pairwise_precision_recall, cluster_majority_accuracy
-from lotus.models import LM, SentenceTransformersRM, LiteLLMRM
-from lotus.vector_store import FaissVS
-from lotus.types import LMStats
-
+from utils.evaluate import micro_precision_recall, macro_precision_recall, pairwise_precision_recall, cluster_majority_accuracy
 from utils.utils import sample_small_set
 
-from expr.clustering_factory import get_clustering
-from evaluation.evaluation_factory import get_evaluation
-from evaluation.evaluate_group_names import evaluate_group_names
+from models.lm import LM
+from models.litellm_rm import LiteLLMRM
+from models.types import LMStats
 
-from backup.statistics import write_wrong_pairs
+from expr.clustering_factory import get_clustering
 
 from configs.example_datasets import DATASETS
 from configs.tasks import TASKS
-
-import statistics
 
 import os
 os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 
 class Experiment:
-    def __init__(self, dataset_name: str, task_name: str):
+    def __init__(self, dataset_name: str, task_name: str, model_1: str, model_2: str):
         if dataset_name in DATASETS:
             self.cfg = DATASETS[dataset_name].copy()
         else:
@@ -35,16 +27,14 @@ class Experiment:
         self.cfg["task"] = task_name
         self.load_task()
 
-        self.AZURE_API_KEY = os.environ.get("AZURE_API_KEY")
-        self.AZURE_API_BASE = os.environ.get("AZURE_API_BASE")
-        self.AZURE_API_VERSION = os.environ.get("AZURE_API_VERSION")
+        self.API_KEY = os.environ.get("API_KEY")
+        self.API_BASE = os.environ.get("API_BASE")
+        self.API_VERSION = os.environ.get("API_VERSION")
 
-        self.lm = LM(model="azure/gpt-4.1", api_key=self.AZURE_API_KEY, api_base=self.AZURE_API_BASE, api_version=self.AZURE_API_VERSION)
-        self.small_lm = LM(model="azure/gpt-4.1-nano", api_key=self.AZURE_API_KEY, api_base=self.AZURE_API_BASE, api_version=self.AZURE_API_VERSION)
+        self.lm = LM(model=model_1, api_key=self.API_KEY, api_base=self.API_BASE, api_version=self.API_VERSION)
+        self.small_lm = LM(model=model_2, api_key=self.API_KEY, api_base=self.API_BASE, api_version=self.API_VERSION)
         self.rm = LiteLLMRM(model="azure/text-embedding-3-large")
-        self.vs = FaissVS()
 
-        settings.configure(lm=self.lm, rm=self.rm, vs=self.vs)
         self.models = [self.lm, self.small_lm]
         self.cfg["small_lm"] = self.small_lm
 

@@ -4,7 +4,7 @@ import math
 import os
 import random
 import string
-from utils.utils import safe_json_loads, cosine_sim, hungarian
+from utils.utils import safe_json_loads, hungarian
 from prompt.assign_group_names_prompt import (
     assign_group_names_topk_formatter,
     assign_group_names_batch_formatter,
@@ -13,12 +13,7 @@ from prompt.assign_group_names_prompt import (
     assign_group_names_cluster_formatter,
     assign_group_names_topk_cluster_formatter
 )
-from prompt.scoring_prompt import assign_scores_cluster_formatter
-from lotus.settings import settings
-from lotus.vector_store.faiss_vs_update import FaissVSUpdate
-from lotus.models.openai_rm import AzureOpenAIEmbeddingRM
-from lotus.models.sentence_transformers_rm import SentenceTransformersRM
-from collections import defaultdict, Counter
+from collections import Counter
 
 def assign_group_names_topk(
     df: pd.DataFrame,

@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 
 
-from lotus.templates import task_instructions
+from prompt.task_instructions import generate_potential_labels_few_shot_formatter, aggregate_name_formatter
 from utils.utils import safe_json_loads
 from assign.group_names import assign_group_names_topk
 
@@ -18,7 +18,7 @@ def generate_potential_labels_few_shot(
 ):
     messages = []
     for df in batches:
-        message = task_instructions.generate_potential_labels_few_shot_formatter(df[cluster_col].tolist(), hint)
+        message = generate_potential_labels_few_shot_formatter(df[cluster_col].tolist(), hint)
         messages.append(message)
 
 
@@ -34,7 +34,7 @@ def generate_potential_labels_few_shot(
     return all_labels
 
 def aggregate_names(cluster_names: list[str], hint: str, n_clusters: int, model):
-    message = task_instructions.aggregate_name_formatter(cluster_names, n_clusters)
+    message = aggregate_name_formatter(cluster_names, n_clusters)
     lm_output = model([message], show_progress_bar=True)
     labels = safe_json_loads(lm_output.outputs[0])
     return labels

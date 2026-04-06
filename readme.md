@@ -4,15 +4,33 @@ Implementation of semantic operators are of limited accuracy due to lack of holi
 
 We propose `HoldUp`, a new method for semantic data processing with holistic data understanding, which processes records jointly, leveraging cross-record relationships to correctly interpret the task within the data context. We develop a novel clustering algorithm to identify the latent structure within the dataset through judicious use of LLMs, and clustering-based classification and scoring methods to perform these two tasks with high accuracy.
 
-## Getting started
+## Installation
 
-Check `HOLDUP.py` for examples:
+To set up the environment:
 
-```py
-holdup(dataset_name="ag_news_classification", task_name="classification", budget = 0.5)
+```bash
+conda create -n HOLDUP python=3.10
+conda activate HOLDUP requirements.txt
 ```
 
-where `dataset_name` denotes the name of dataset (see [Setting up a dataset](#setting-up-a-dataset)), `task_name` is one of `["classification", "scoring", "clustering"]`, and `budget` is either a float number or `inf` denoting no budget limit.
+To set up the LLM, use `dotenv` to indicate the API key.
+
+## Getting started
+
+Check [HOLDUP.py](/HOLDUP.py) for examples:
+
+```py
+holdup(dataset_name="ag_news_classification", task_name="classification", model_1="azure/gpt-4.1", model_2="azure/gpt-4.1-nano", budget = 0.5)
+```
+
+where:
+* `dataset_name` denotes the name of dataset (see [Setting up a dataset](#setting-up-a-dataset)).
+
+* `task_name` is one of `["classification", "scoring", "clustering"]`.
+
+* `model_1` and `model_2` are the two proxy LLMs, where `model_1` is expeted to be more accurate.
+
+* `budget` is either a float number or `inf` denoting no budget limit.
 
 Run the first line go get:
 ```text
@@ -39,3 +57,4 @@ with the following parameters needed:
 |`cluster_col`|Column to operate on|✅️|✅️|✅️|
 |`hint`|Task prompt|✅️|✅️|✅️|
 |`gt_names`|List of class labels|✅️|✅️|❌|
+|``|
