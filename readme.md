@@ -49,7 +49,7 @@ holdup(dataset_name="ag_news_classification", task_name="classification", model_
 ```
 
 where:
-* `dataset_name` denotes the name of dataset (see [Setting up a dataset](#setting-up-a-dataset)).
+* `dataset_name` denotes the name of dataset (see [Setting up a dataset](#setting-up-other-datasets)).
 
 * `task_name` is one of `["classification", "scoring", "clustering"]`.
 
@@ -86,7 +86,7 @@ with the following parameters needed:
 
 **Evaluation**
 
-To obtain the accuracies `A`, `A_scr` and `A_clu`, provide a parameter named `true_label_col` (column containing ground truths labels). Set `factorize=True` if the ground truth column contains strings of class names in `gt_names` (there's no need to set it, if the ground truth column contains indices of the class name lists).
+To obtain the accuracies `A`, `A_scr` and `A_clu`, provide a parameter named `true_label_col` (column containing ground truths labels). For classification and clustering tasks, set `factorize=True` if the ground truth column contains strings of class names in `gt_names` (there's no need to set it, if the ground truth column contains indices with respect to the ground truth classes list `gt_names`).
 
 The definitions of `A`, `A_scr` and `A_clu` can be find in Sec. 2.1 and Sec. 6.1 of [our paper](https://arxiv.org/abs/2604.02655).
 
@@ -98,4 +98,4 @@ The definitions of `A`, `A_scr` and `A_clu` can be find in Sec. 2.1 and Sec. 6.1
 
 [Youran Sun, Sepanta Zeighami, Bhavya Chopra, Shreya Shankar, Aditya G. Parameswaran. "Semantic Data Processing with Holistic Data Understanding."](https://arxiv.org/abs/2604.02655)
 
-@article{sun2026semanticdataprocessingholistic, title={Semantic Data Processing with Holistic Data Understanding}, author={Youran Sun and Sepanta Zeighami and Bhavya Chopra and Shreya Shankar and Aditya G. Parameswaran}, journal={arXiv preprint arXiv:2604.02655}, year={2026}, url={https://arxiv.org/abs/2604.02655}}
+@article{sun2026semanticdataprocessingholistic, title={Semantic Data Processing with Holistic Data Understanding}, author={Youran Sun and Sepanta Zeighami and Bhavya Chopra and Shreya Shankar and Aditya G. Parameswaran}, journal={arXiv preprint arXiv:2604.02655}, year={2026}}
