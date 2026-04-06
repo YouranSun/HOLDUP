@@ -17,7 +17,7 @@ import os
 os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 
 class Experiment:
-    def __init__(self, dataset_name: str, task_name: str, model_1: str, model_2: str):
+    def __init__(self, dataset_name: str, task_name: str, model_cheap: str, model_expensive: str):
         if dataset_name in DATASETS:
             self.cfg = DATASETS[dataset_name].copy()
         else:
@@ -27,12 +27,26 @@ class Experiment:
         self.cfg["task"] = task_name
         self.load_task()
 
-        self.API_KEY = os.environ.get("API_KEY")
-        self.API_BASE = os.environ.get("API_BASE")
-        self.API_VERSION = os.environ.get("API_VERSION")
+        self.API_KEY_CHEAP = os.environ.get("API_KEY_CHEAP")
+        self.API_BASE_CHEAP = os.environ.get("API_BASE_CHEAP", None)
+        self.API_VERSION_CHEAP = os.environ.get("API_VERSION_CHEAP", None)
 
-        self.lm = LM(model=model_1, api_key=self.API_KEY, api_base=self.API_BASE, api_version=self.API_VERSION)
-        self.small_lm = LM(model=model_2, api_key=self.API_KEY, api_base=self.API_BASE, api_version=self.API_VERSION)
+        self.API_KEY_EXPENSIVE = os.environ.get("API_KEY_EXPENSIVE")
+        self.API_BASE_EXPENSIVE = os.environ.get("API_BASE_EXPENSIVE", None)
+        self.API_VERSION_EXPENSIVE = os.environ.get("API_VERSION_EXPENSIVE", None)
+
+        self.lm = LM(
+            model=model_cheap,
+            api_key=self.API_KEY_CHEAP,
+            api_base=self.API_BASE_CHEAP,
+            api_version=self.API_VERSION_CHEAP)
+        
+        self.small_lm = LM(
+            model=model_expensive,
+            api_key=self.API_KEY_EXPENSIVE,
+            api_base=self.API_BASE_EXPENSIVE,
+            api_version=self.API_VERSION_EXPENSIVE)
+
         self.rm = LiteLLMRM(model="azure/text-embedding-3-large")
 
         self.models = [self.lm, self.small_lm]
@@ -59,12 +73,13 @@ class Experiment:
             raise ValueError(f"Unsupported file type: {ext}")
 
         if self.cfg.get("score_labels"):
-            gt_names = self.cfg["gt_names"]
+            gt_names = self.cfg["gt_names"] = list(self.cfg["score_labels"].values())
             true_label_mapping = self.cfg["score_labels"]
-            df[self.cfg["true_label_col"]] = df[self.cfg["factorize"]].apply(lambda x: gt_names.index(true_label_mapping[x]))
-        elif self.cfg.get("factorize"):
-            gt_names = self.cfg["gt_names"]
-            df[self.cfg["true_label_col"]] = df[self.cfg["factorize"]].apply(lambda x: gt_names.index(x))
+            df[self.cfg["true_label_col"]] = df[self.cfg["true_label_col"]].apply(lambda x: gt_names.index(true_label_mapping[x]))
+        else:
+            if self.cfg.get("factorize"):
+                gt_names = self.cfg["gt_names"]
+                df[self.cfg["true_label_col"]] = df[self.cfg["true_label_col"]].apply(lambda x: gt_names.index(x))
 
         self.df = df
         self.cfg["n_clusters"] = df[self.cfg["true_label_col"]].nunique()

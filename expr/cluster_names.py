@@ -32,10 +32,7 @@ def cluster_by_names_groundtruth(
 
     small_model = cfg.get("small_lm", None)
 
-    print("Names list:", names_list)
-
     labels = assign_group_names_topk(df=df, cluster_col=cluster_col, hint=hint, group_names=names_list, model=small_model,)
-    print("Labels:", labels)
     return labels
 
 @register_clustering("cluster_names_groundtruth_batch")
@@ -51,8 +48,6 @@ def cluster_by_names_groundtruth_batch(
     # batch_size = 1
 
     names_list = cfg["gt_names"]
-
-    print("Names list:", names_list)
     small_model = cfg.get("small_lm", None)
 
     labels = assign_group_names_batch(
@@ -64,8 +59,6 @@ def cluster_by_names_groundtruth_batch(
         rng=rng,
         model=model,
     )
-
-    print("Labels:", labels)
     return labels
 
 @register_clustering("cluster_names_groundtruth_cluster")
@@ -164,12 +157,9 @@ def cluster_by_names_groundtruth_few_shot(
 
     sample = df.sample(sample_size)
 
-    print("Names list:", names_list)
-
     labels = assign_group_names_topk_few_shot(
         df=df, cluster_col=cluster_col, hint=hint, group_names=names_list,
         sample=sample, labels_sample=sample[true_label_col], model=model,)
-    print("Labels:", labels)
 
     labels = pd.Series(labels, index=df.index).drop(sample.index).tolist()
     df.drop(sample.index, inplace=True)
@@ -200,12 +190,10 @@ def cluster_by_names_groundtruth_few_shot_self(
         df=sample, cluster_col=cluster_col, hint=hint, group_names=names_list,
         model=small_model, top_k=1
     )
-    print("Names list:", names_list)
 
     labels = assign_group_names_topk_few_shot(
         df=df, cluster_col=cluster_col, hint=hint, group_names=names_list,
         sample=sample, labels_sample=labels_sample, model=small_model,)
-    print("Labels:", labels)
 
     labels = pd.Series(labels, index=df.index).drop(sample.index).tolist()
     df.drop(sample.index, inplace=True)

@@ -17,3 +17,4 @@ datasets/
 evaluation/
 ablations/
 expr/datasets.py
+lotus-ai/

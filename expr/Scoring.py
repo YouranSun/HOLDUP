@@ -36,7 +36,7 @@ def scoring(
         labels=assignment,
         model=model,
         rng=rng,
-        true_label_col =cfg["true_label_col"]
+        true_label_col = cfg["true_label_col"]
     )
     sum_var = 0
     for i in range(n_clusters):

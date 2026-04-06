@@ -24,14 +24,11 @@ def classify_with_rubrics(
 
     small_model = cfg.get("small_lm", None)
 
-    print("Names list:", names_list)
-
     rubrics = classification_rubrics(df, model, **cfg)
-    print(rubrics)
+    # print(rubrics)
     # rubrics = None
 
     labels = assign_group_names(df=df, cluster_col=cluster_col, hint=hint, group_names=names_list, model=model, rubrics=rubrics, )
-    print("Labels:", labels)
     return labels
 
 @register_clustering("classify_with_samples")
@@ -52,8 +49,5 @@ def classify_with_samples(
 
     small_model = cfg.get("small_lm", None)
 
-    print("Names list:", names_list)
-
     labels = assign_group_names_with_samples(df=df, cluster_col=cluster_col, hint=hint, group_names=names_list, model=model)
-    print("Labels:", labels)
     return labels
